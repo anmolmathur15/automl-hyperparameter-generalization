@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Numba JIT cache
+*.nbc
+*.nbi
+
+# Virtual environment
+.venv/
+
+# Experiment outputs (raw CSVs, processed trajectories, summaries)
+# Keep figures/ and configs/ — they are small and useful on GitHub
+results/raw/
+results/raw_verify/
+results/processed/
+results/summaries/
+results/final_run.log
+results/FINAL_COMPLETE
+
+# Dataset (large; regenerate with scripts/generate_instances.py)
+/local/anmol/datasets/
+
+# macOS / editor
+.DS_Store
+.idea/
+.vscode/
