@@ -19,8 +19,25 @@ The full experiment has already been run and results are committed. The typical 
 - **720-run final experiment: COMPLETE** (`results/FINAL_COMPLETE` exists).
 - Raw CSVs: `results/raw/full/` (360 files) and `results/raw/fixed_2opt/` (360 files).
 - Post-processed trajectories and summaries: `results/processed/` and `results/summaries/`.
-- Figures: `figures/full/` and `figures/fixed_2opt/` (7 figures each).
+- Figures: `figures/full/` and `figures/fixed_2opt/` (8 figures each). Pilot-run figures archived in `figures/pilot/`.
 - Pilot artifacts (54 runs): `results/raw/*.csv` (top-level, not subdirectory).
+
+### Figure changes made for the preliminary result presentation (post-experiment)
+
+The three figure functions in `src/aac_tsp/plotting.py` were updated (no re-computation of the 720 runs):
+
+1. **`plot_ecdf_relative_overtuning`** — changed from a single panel to two panels:
+   - Left: full x-range (shows holdout's heavy tail extending to ~6.5).
+   - Right: zoomed y-axis (y ≥ 0.88), mirroring Schneider et al. Fig. 2, so inter-resampling separation is visible.
+
+2. **`plot_composition_heatmap`** — relabelled from "gap" to "test cost" (the values are the normalised tour gap `m(θ,π)`, not the test−validation gap). The title and colorbar now read "mean final test cost, not gap".
+
+3. **`plot_optimizer_comparison`** — changed from 2 panels to 3:
+   - Left: full-scale convergence (shows the iter-0 random spike of RS).
+   - Centre: zoomed convergence (iter ≥ 2), showing actual TPE vs RS separation.
+   - Right: final test cost boxplot (unchanged).
+
+The README "Composition / distribution shift" result and guideline #5 were also corrected: the prior claim ("mixed training is best, row mean 0.033 vs 0.038") was stale pilot data. The actual finding is that test-family difficulty dominates; train-family choice is negligible (row variation < 0.0005).
 
 ---
 
@@ -103,7 +120,7 @@ python scripts/make_plots.py --raw_dir results/raw/fixed_2opt \
 
 ### Add a new plot
 
-Add a function to `src/aac_tsp/plotting.py` and call it inside `make_all()`. The `RESAMPLING_LABELS` dict at the top of that file controls display names.
+Add a function to `src/aac_tsp/plotting.py` and call it inside `make_all()`. The `RESAMPLING_LABELS` dict at the top of that file controls display names for resampling methods; `OPTIMIZER_LABELS` (inside `plot_optimizer_comparison`) does the same for optimizers.
 
 ### Smoke-test a code change before re-running the full experiment
 
@@ -155,6 +172,25 @@ Removing the move-type cliff reveals relative overtuning. Holdout: mean 13.7 % o
 
 **Composition / distribution shift:**
 Training on `mixed` instances generalises best across all test families. The dominant axis is test-family difficulty (clustered is easier), not the train↔test family match.
+
+---
+
+## Future work / TODO (for final written report)
+
+These are **not** implemented. No existing results need to be recomputed; the 720 runs are final. These are extensions for the final report.
+
+### Statistical confidence
+- **More seeds (5 → 20):** update `configs/final.yaml` seeds list, re-run `run_final.sh`. No code changes. Stabilises the relative-overtuning vs. train-size curves and smooths the zoomed ECDF staircase.
+- **Significance testing:** add Wilcoxon signed-rank tests (or a small LMM mirroring the paper's Table 1) comparing resampling methods pairwise on final relative overtuning and generalisation gap. Would go in a new `scripts/statistics.py` script.
+
+### New experimental levers (paper-aligned)
+- **Reshuffling resampling splits:** at each BO trial, use a freshly drawn random split instead of fixed folds. Requires a new `ResamplingStrategy` subclass in `resampling.py` + a YAML key. Most direct extension of the paper's Section 6.
+- **Incumbent-selection mitigation:** post-hoc analysis on existing trajectory CSVs — select the incumbent by posterior mean or apply early stopping (no new SA evaluations needed).
+- **Larger BO budget (50 → 200):** tests whether the inverted-U budget effect from the paper appears. Update `bo_budget` in the YAML profile.
+
+### Figure improvements (cosmetic)
+- Add bootstrap CIs to the `generalization_gap_by_train_size.png` pointplot.
+- Add `iterations_per_temp` and `restarts` panels to `selected_params_stability.png`.
 
 ---
 

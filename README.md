@@ -203,9 +203,23 @@ results/
   FINAL_COMPLETE   (sentinel; appears when run_final.sh finishes)
 
 figures/
-  full/            7 figures from the full config space
-  fixed_2opt/      7 figures from the fixed_2opt config space
+  full/            8 figures — full config space (generalization gap + overtuning story)
+  fixed_2opt/      8 figures — fixed_2opt (ECDF + optimizer comparison headline figures)
+  pilot/           7 figures from the initial 54-run pilot (reference only)
 ```
+
+The 8 figures produced per variant:
+
+| Filename | What it shows |
+|---|---|
+| `trajectory_validation_vs_test.png` | Validation vs test incumbent over BO iterations |
+| `ecdf_relative_overtuning.png` | ECDF of relative overtuning by resampling — two panels: full scale (heavy tail) + zoomed y ≥ 0.88 (resampling separation) |
+| `final_test_by_resampling.png` | Boxplot of final test cost by resampling |
+| `generalization_gap_by_train_size.png` | Gap vs training pool size by resampling |
+| `runtime_by_resampling.png` | Computational cost per resampling method |
+| `selected_params_stability.png` | Distribution of selected SA params across seeds |
+| `composition_heatmap.png` | Train-family × test-family mean final **test cost** (not gap); shows test-family difficulty dominates, not train↔test match |
+| `optimizer_comparison.png` | TPE vs Random Search — three panels: full-scale convergence, zoomed convergence (iter ≥ 2), final test cost boxplot |
 
 **Per-run CSV columns:** `trial_id`, `optimizer`, `config_space`, `resampling`, `train_family`, `train_size`, `seed`, SA parameters, `validation_cost`, `test_cost`, `test_cost_{uniform,clustered,mixed}`, `is_incumbent`, runtimes.
 
@@ -241,7 +255,51 @@ Fixing the move type reveals the relative-overtuning signal: holdout overshoots 
 
 ### Composition / distribution shift
 
-Training on `mixed` instances is the most robust configuration choice: it achieves the lowest mean test gap when evaluated on any test family. The dominant axis is test-family difficulty (clustered instances are easier to generalise to than uniform ones), not the symmetric "match" between train and test family.
+The dominant axis is **test-family difficulty**, not the train↔test family match. All three training families achieve nearly identical mean final test cost on any given test family (row variation < 0.0005), while the test-family column varies strongly: uniform is hardest (≈ 0.033), clustered is easiest (≈ 0.012), and mixed is intermediate (≈ 0.024).
+
+| Train \ Test | uniform | clustered | mixed |
+|---|---|---|---|
+| uniform  | 0.0331 | 0.0125 | 0.0237 |
+| clustered | 0.0334 | 0.0114 | 0.0238 |
+| mixed    | 0.0331 | 0.0118 | 0.0237 |
+
+Note: these are **mean final test cost** values (normalised tour gap), **not** the generalisation gap (test − validation). The figure `composition_heatmap.png` shows these numbers.
+
+Practical implication: in this TSP+SA setup the choice of training family had negligible impact on out-of-distribution performance. A mixed pool is a safe default (no worse than any other), but not demonstrably superior.
+
+---
+
+## Practical guidelines for training/test set design
+
+These guidelines are derived directly from the experimental results.
+
+### 1. Avoid holdout with small training pools
+
+With only 10 training instances and holdout, a single validation subset may contain as few as 2 instances. The configurator treats noise in those 2 instances as signal, and the selected configuration generalises poorly. In our experiment, **holdout at n=10 produced a generalization gap of 0.010 — roughly 5× larger than 5-fold instance resampling (0.002) under the same conditions**. If holdout is your only option (time budget), use at least 50 training instances.
+
+### 2. Use at least 5-fold instance resampling when your training pool is small
+
+5-fold instance resampling evaluates each candidate configuration on the full training pool (in 5 grouped folds) rather than a 20% subset. This single change reduces the generalization gap by 3–5× at only ~5× the runtime cost per BO trial. For a training pool of ≥ 25 instances, 5-fold instance resampling is a practical default.
+
+### 3. Repeated resampling pays off — but only meaningfully at n ≥ 25
+
+Repeated 5-fold instance resampling (3 repetitions) reduces the mean relative overtuning from **13.7% (holdout) to 3.5%**, the best of all methods tested. However, the gain over a single 5-fold pass is modest unless the training pool is large enough that different folds actually see different instance structure. At n=10, repeated CV and bootstrap OOB perform similarly to single CV.
+
+### 4. Bootstrap OOB is not worth the cost at moderate training sizes
+
+Bootstrap OOB costs ~14–17× as much as holdout per BO run, similar to repeated CV, but it does not outperform repeated 5-fold instance resampling in our experiments. Use it only if you have a strong prior that out-of-bag coverage is more representative than fold coverage for your instance distribution.
+
+### 5. A mixed training pool is a safe default, but train-family choice barely mattered here
+
+In this TSP+SA experiment, the choice of training instance family had negligible impact on out-of-distribution performance: all three training families achieved essentially the same mean final test cost on every test family (row variation < 0.0005). The dominant axis is **test-family difficulty**, not the train↔test match. A mixed pool is therefore a safe (and non-inferior) default when the deployment distribution is unknown, but it is not demonstrably superior to a uniform or clustered-only pool in this setting. Note: this finding might differ in setups with stronger distribution shift (e.g., larger instances, clustered vs. random-Euclidean, or real-world TSPLIB data).
+
+### 6. More training instances always help — but with diminishing returns
+
+Across all resampling methods, the generalization gap at n=50 was roughly half the gap at n=10. The sharpest drop is from n=10 to n=25; the marginal benefit of going from n=25 to n=50 is smaller. For practical configuration budgets, **n=25 with 5-fold instance resampling** is a reasonable operating point: it achieves near-CV-50 quality at a fraction of the evaluation cost.
+
+### 7. Use Bayesian Optimization — Random Search does not scale
+
+In our experiment, Optuna TPE (BO) achieved 23.5% improvement in test cost over 50 iterations, versus 17.6% for Random Search. The gap is modest here because the SA search space has one dominant categorical variable (move type). On continuous, higher-dimensional configuration spaces the advantage of BO over random search is expected to be larger. Random Search is a useful sanity-check baseline but should not be used as the primary configurator.
 
 ---
 
@@ -276,6 +334,26 @@ configs/
   pilot_fixed2opt.yaml 54 runs — verify ECDF separation
   final.yaml          720 runs — complete experiment
 ```
+
+---
+
+## Future work / TODO
+
+These items are out of scope for the preliminary result presentation but are candidates for the final written report.
+
+### Strengthen statistical confidence (no new experiments needed)
+- **More seeds:** The current 5 seeds / 30 runs per condition produces overlapping error bars and non-monotonic relative-overtuning vs. train-size curves. Increasing to ≥ 20 seeds (still on the same 64-vCPU VM in minutes) would stabilise these. No code changes required — just update `configs/final.yaml` (`seeds: [0,1,2,...,19]`) and re-run.
+- **Significance testing:** Add a Wilcoxon signed-rank test or a small linear mixed-effects model (LMM mirroring the paper's Table 1) comparing resampling methods pairwise on final relative overtuning / generalisation gap. This would let the report say "holdout is significantly worse than cv5 (p < 0.05)" rather than "on average".
+
+### Cover more levers from the paper (new experiments)
+- **Reshuffling resampling splits** (Nagler et al., 2024 — cited by the paper): the most paper-aligned extension. At each BO trial, use a freshly drawn random split instead of the same fixed fold assignment. Expected to reduce overtuning further, especially for holdout. Requires a small change to `resampling.py` + a new key in `configs/final.yaml`.
+- **Incumbent-selection mitigation:** instead of always picking the validation-optimal incumbent, select by posterior mean (BO) or apply an early-stopping rule (Makarova et al., 2022). Purely a post-hoc analysis on existing trajectory CSVs — no new SA evaluations.
+- **Larger BO budget (50 → 200 iterations):** the paper finds an inverted-U budget effect (overtuning rises then plateaus). At budget = 50 we may still be on the rising limb. Extending would test whether the plateau appears.
+
+### Figure improvements (cosmetic / report-quality)
+- The relative-overtuning ECDF still has a noisy staircase in the zoomed panel (too few runs). More seeds (above) would smooth it significantly.
+- Add confidence ribbons (bootstrap CI) to the `generalization_gap_by_train_size.png` pointplot.
+- `selected_params_stability.png`: add `iterations_per_temp` and `restarts` panels (currently only `cooling_rate`, `initial_temperature`, `move_type`).
 
 ---
 
