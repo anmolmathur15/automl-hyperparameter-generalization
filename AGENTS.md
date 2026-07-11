@@ -175,6 +175,32 @@ Training on `mixed` instances generalises best across all test families. The dom
 
 ---
 
+## Experiment v2 — configurator comparison (added later; separate code path)
+
+v2 compares **configurators** (random, optuna_tpe, smac_bo, smac_aac) at equal
+total SA-call budget on a 15-parameter config space. It is fully documented in
+`EXPERIMENT_V2.md` and deliberately does **not** touch any v1 module: new files
+are `solver_sa_ext.py`, `space_v2.py`, `evaluation_v2.py`, `runner_v2.py`,
+`postprocess_v2.py`, `plotting_v2.py`, `scripts/*_v2.py`, `configs/bovsrs*.yaml`,
+and `slurm/`. Key invariants:
+
+1. **Budget unit = one SA solver call.** The smac_aac arm gets
+   `n_trials * train_size * solver_repeats` single-instance target calls; the
+   fixed-budget arms spend the same total. Never compare arms "per iteration".
+2. **Trajectories live on the `cum_sa_calls` axis** (`*_traj.csv`, one row per
+   incumbent change + a closing `final` row). Post-processing interpolates step
+   functions onto a shared log grid; nothing joins on `trial_id` across arms.
+3. **Analysis evaluations (test cost; canonical validation re-evaluation for
+   smac_aac) never reach a configurator and don't count toward budget.**
+4. The v2 space is defined once in `space_v2.py` and exposed to Optuna
+   (define-by-run) and SMAC (ConfigSpace with `EqualsCondition`s). Keep the three
+   views in sync if you change ranges.
+5. SMAC only runs on Linux (pyrfr). Local Windows smoke tests cover the Optuna
+   arms; always run `PROFILE=bovsrs_smoke bash slurm/submit_all.sh` on the VM
+   before the full 200-run submission.
+
+---
+
 ## Future work / TODO (for final written report)
 
 These are **not** implemented. No existing results need to be recomputed; the 720 runs are final. These are extensions for the final report.

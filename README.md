@@ -21,6 +21,16 @@
 
 ---
 
+> **Experiment v2 — configurator comparison at scale (BO vs RS vs SMAC).**
+> A scaled-up follow-up experiment now lives alongside v1: 4 configurators
+> (Random Search, Optuna TPE, SMAC fixed-budget, SMAC with native intensification),
+> a 15-parameter configuration space, 250-proposal budgets, 25 seeds, equal total
+> target-algorithm budget across arms, SLURM job scripts, and 14 comparison
+> figures with paired significance tests. See **[EXPERIMENT_V2.md](EXPERIMENT_V2.md)**;
+> run it on the VM with `bash slurm/submit_all.sh`.
+
+---
+
 ## Background
 
 Algorithm configurators are trained on a fixed set of instances. Configurations that perform well on training instances do not always generalise — this is the AAC analogue of overfitting in machine learning.
