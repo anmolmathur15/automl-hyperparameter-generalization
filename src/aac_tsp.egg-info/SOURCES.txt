@@ -5,6 +5,7 @@ src/aac_tsp/best_known.py
 src/aac_tsp/evaluation_v2.py
 src/aac_tsp/instances.py
 src/aac_tsp/metrics.py
+src/aac_tsp/naming_v2.py
 src/aac_tsp/objective.py
 src/aac_tsp/optimizers.py
 src/aac_tsp/plotting.py
@@ -12,6 +13,7 @@ src/aac_tsp/plotting_v2.py
 src/aac_tsp/postprocess.py
 src/aac_tsp/postprocess_v2.py
 src/aac_tsp/resampling.py
+src/aac_tsp/resampling_v2.py
 src/aac_tsp/runner.py
 src/aac_tsp/runner_v2.py
 src/aac_tsp/solver_sa.py
